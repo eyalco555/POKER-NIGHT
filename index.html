@@ -32,14 +32,15 @@ input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid
 .mut{color:var(--mut);font-size:13px}
 .bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0 10px}
 .bar i{display:block;height:100%;background:var(--gold)}
-.chips{display:flex;gap:10px;flex-wrap:wrap}
-.chip{width:64px;height:64px;border-radius:50%;border:0;color:#fff;font:inherit;font-weight:800;font-size:17px;cursor:pointer;box-shadow:inset 0 0 0 4px rgba(255,255,255,.9),inset 0 0 0 7px currentColor;position:relative}
+.chips{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;justify-items:center}
+.chip{width:100%;max-width:64px;aspect-ratio:1;border-radius:50%;border:0;color:#fff;font:inherit;font-weight:800;font-size:17px;cursor:pointer;box-shadow:inset 0 0 0 4px rgba(255,255,255,.9),inset 0 0 0 7px currentColor;position:relative}
 .chip span{position:absolute;inset:7px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
 .chip:active{transform:scale(.94)}
 .chip.c1,.chip.c1 span{background:var(--blue)}.chip.c1{color:var(--blue)}
 .chip.c2,.chip.c2 span{background:var(--red)}.chip.c2{color:var(--red)}
 .chip.c3,.chip.c3 span{background:var(--green)}.chip.c3{color:var(--green)}
 .chip.c4,.chip.c4 span{background:#6b4bb0}.chip.c4{color:#6b4bb0}
+.chip.c5,.chip.c5 span{background:#c76a12}.chip.c5{color:#c76a12}
 .custom{margin-top:10px}.custom input{width:130px}
 .log{margin-top:8px;font-size:13px;color:var(--mut)}
 .win{color:var(--win)}.lose{color:var(--lose)}
@@ -49,6 +50,7 @@ input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid
 .hero{text-align:center;padding:22px 14px}.hero .t{font-size:15px;color:var(--mut)}.hero .n{font-size:32px;font-weight:800;margin:2px 0}.hero .v{font-size:24px;font-weight:800}
 .tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .tbl td,.tbl th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:start;font-size:14px}
+.tbl td.n{white-space:nowrap}
 .tbl th{font-weight:600;color:var(--mut);font-size:13px}
 .warn{background:var(--bg);border:1px dashed var(--gold);border-radius:10px;padding:10px;font-size:14px;margin-bottom:12px}
 summary{cursor:pointer;font-weight:600}
@@ -57,18 +59,18 @@ summary{cursor:pointer;font-weight:600}
 <body>
 <main id="app"></main>
 <script>
-const STEPS=[20,50,100,200],MAX=200,LK='pn-data',LP='pn-reported';
+const STEPS=[20,30,50,100,200],COL={20:1,30:5,50:2,100:3,200:4},MAX=200,LK='pn-data',LP='pn-reported',LB='pn-lastbackup';
 const ls={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const $=s=>document.querySelector(s),byId=i=>document.getElementById(i);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const sh=n=>n+' ₪',sg=n=>(n>0?'+':n<0?'−':'')+Math.abs(n)+' ₪',cl=n=>n>0?'win':n<0?'lose':'';
+const sh=n=>n+' ₪',sg=n=>'<bdi dir="ltr">'+(n>0?'+':n<0?'−':'')+Math.abs(n)+'</bdi> ₪',cl=n=>n>0?'win':n<0?'lose':'';
 const mlabel=k=>{const[y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString('he-IL',{month:'long',year:'numeric'})};
 const dlabel=d=>{const[y,m,dd]=d.split('-');return new Date(+y,+m-1,+dd).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})};
 const cnt=n=>n===1?'ערב אחד':n+' ערבים';
 
 let D={meta:{},players:{},buys:{},roster:{},hist:{}},PL=[];
-let prevT=null,alertMsg=null,monthMsg=null,showHist=false,armed=false,armedH=false,pending=false;
+let prevT=null,alertMsg=null,monthMsg=null,showHist=false,armed=false,armedH=false,pending=false,bkMsg='';
 
 const tot=p=>p.buys.reduce((a,b)=>a+b,0);
 const TH=()=>D.meta.th==null?300:D.meta.th,FEE=()=>D.meta.fee==null?50:D.meta.fee;
@@ -188,7 +190,7 @@ function viewPlay(){
     if(hs&&n>1)hl=p.host?`<div class="mut">מארח: מתחיל עם ${sg(hostAdj(p))} מדמי אירוח (${n-1} שחקנים × ${FEE()})</div>`:`<div class="mut">דמי אירוח למארח: ${sg(hostAdj(p))}</div>`;
     h+=`<div class="card"><div class="row sp"><div class="row wrap"><div class="name">${esc(p.name)}</div><button class="btn ghost sm host" data-act="host" data-id="${p.id}" aria-pressed="${p.host}">🏠 מארח</button></div><div class="total">${sh(t)}</div></div>
     <div class="bar"><i style="width:${pc}%"></i></div>${hl}
-    <div class="chips" style="margin-top:8px">${STEPS.map((s,i)=>`<button class="chip c${i+1}" data-act="buy" data-id="${p.id}" data-amt="${s}" aria-label="קנייה של ${s} שקלים"><span>${s}</span></button>`).join('')}</div>
+    <div class="chips" style="margin-top:8px">${STEPS.map(s=>`<button class="chip c${COL[s]}" data-act="buy" data-id="${p.id}" data-amt="${s}" aria-label="קנייה של ${s} שקלים"><span>${s}</span></button>`).join('')}</div>
     <div class="row custom"><input type="number" inputmode="numeric" min="1" max="${MAX}" placeholder="אחר (עד ${MAX})" id="c${p.id}"><button class="btn ghost" data-act="custom" data-id="${p.id}">קנייה</button></div>
     <div class="row sp log"><span>${p.buys.length?p.buys.length+' קניות: '+p.buys.join(' + '):'עוד לא קנה'}</span>${t===0?`<button class="btn ghost sm" data-act="rm" data-id="${p.id}">הסר</button>`:''}</div></div>`;
   });
@@ -202,34 +204,78 @@ function viewEnd(){
     <div class="row"><input type="number" inputmode="numeric" min="0" id="o${p.id}" value="${p.cash===null?'':p.cash}" placeholder="0" style="width:100px"><span class="mut">₪</span></div></div>`});
   return h+`<div id="chk"></div><div class="row"><button class="btn ghost grow" data-act="back">חזרה</button><button class="btn grow" data-act="sum">הכרז תוצאות</button></div>`;
 }
+const game=p=>(p.cash||0)-tot(p);
+const hostText=r=>`(אירוח <span class="${cl(r.fee)}">${sg(r.fee)}</span> · מהמשחק <span class="${cl(r.game)}">${sg(r.game)}</span>)`;
+function nightTbl(rows,hs){
+  return`<table class="tbl"><tr><th>שחקן</th>${hs?'<th>משחק</th><th>אירוח</th><th>סה״כ</th>':'<th>מאזן</th>'}</tr>`+
+  rows.map(r=>{const t=r.game+r.fee;return`<tr><td><b>${esc(r.name)}</b>${r.isHost?' 🏠':''}<div class="mut">השקיע ${sh(r.inv)} · הוציא ${sh(r.out)}</div></td>`+
+  (hs?`<td class="n ${cl(r.game)}">${sg(r.game)}</td><td class="n ${cl(r.fee)}">${sg(r.fee)}</td><td class="n ${cl(t)}"><b>${sg(t)}</b></td>`:`<td class="n ${cl(r.game)}"><b>${sg(r.game)}</b></td>`)+`</tr>`}).join('')+`</table>`;
+}
 function viewSummary(){
-  const L=PL.map(p=>({p,n:net(p)})).sort((a,b)=>b.n-a.n),w=L[0],l=L[L.length-1],hs=!!PL.find(p=>p.host);
+  const rows=PL.map(p=>({name:p.name,inv:tot(p),out:p.cash||0,game:game(p),fee:hostAdj(p),isHost:p.host})).sort((a,b)=>b.game-a.game);
+  const w=rows[0],l=rows[rows.length-1],hs=PL.some(p=>p.host),host=rows.find(r=>r.isHost);
   const inv=PL.reduce((s,p)=>s+tot(p),0),out=PL.reduce((s,p)=>s+(p.cash||0),0);
-  let h=`<h1>תוצאות הערב</h1><p class="sub">${dlabel(DATE())}. ${PL.length} שחקנים. קופה: ${sh(inv)}. הערב נשמר בהיסטוריה.</p>`;
-  if(w&&w.n>0)h+=`<div class="card hero" style="border-color:var(--win)"><div style="font-size:34px">🏆</div><div class="t">הזוכה הגדול</div><div class="n">${esc(w.p.name)}</div><div class="v win">${sg(w.n)}</div></div>`;
-  if(l&&l.n<0)h+=`<div class="card hero" style="border-color:var(--lose)"><div style="font-size:34px">💸</div><div class="t">המפסיד הגדול</div><div class="n">${esc(l.p.name)}</div><div class="v lose">${sg(l.n)}</div></div>`;
-  if(w&&w.n<=0&&l&&l.n>=0)h+=`<div class="card hero">אף אחד לא הרוויח או הפסיד הערב. תיקו מושלם.</div>`;
-  h+=`<div class="card"><table class="tbl"><tr><th>שחקן</th><th>השקיע</th><th>הוציא</th>${hs?'<th>אירוח</th>':''}<th>מאזן</th></tr>`;
-  L.forEach(x=>{h+=`<tr><td><b>${esc(x.p.name)}</b>${x.p.host?' 🏠':''}</td><td>${sh(tot(x.p))}</td><td>${sh(x.p.cash||0)}</td>${hs?`<td>${sg(hostAdj(x.p))}</td>`:''}<td class="${cl(x.n)}"><b>${sg(x.n)}</b></td></tr>`});
-  h+=`</table></div>`;
+  let h=`<h1>תוצאות הערב</h1><p class="sub">${dlabel(DATE())}. ${PL.length} שחקנים. קופה: ${sh(inv)}. הערב נשמר בהיסטוריה.<br>הזוכה והמפסיד נקבעים לפי תוצאות המשחק, בלי דמי אירוח.</p>`;
+  if(w&&w.game>0)h+=`<div class="card hero" style="border-color:var(--win)"><div style="font-size:34px">🏆</div><div class="t">הזוכה הגדול</div><div class="n">${esc(w.name)}</div><div class="v win">${sg(w.game)}</div></div>`;
+  if(l&&l.game<0)h+=`<div class="card hero" style="border-color:var(--lose)"><div style="font-size:34px">💸</div><div class="t">המפסיד הגדול</div><div class="n">${esc(l.name)}</div><div class="v lose">${sg(l.game)}</div></div>`;
+  if(w&&w.game<=0&&l&&l.game>=0)h+=`<div class="card hero">אף אחד לא הרוויח או הפסיד הערב. תיקו מושלם.</div>`;
+  if(host&&rows.length>1){const t=host.game+host.fee;h+=`<div class="card hero" style="border-color:var(--gold)"><div style="font-size:34px">🏠</div><div class="t">המארח</div><div class="n">${esc(host.name)}</div><div class="v ${cl(t)}">${sg(t)}</div><div class="mut">${hostText(host)}</div></div>`}
+  h+=`<div class="card">${nightTbl(rows,hs)}</div>`;
   if(inv!==out)h+=`<div class="warn">שימו לב: סך ההשקעות (${sh(inv)}) שונה מסך ההוצאות (${sh(out)}). כדאי לבדוק את הסכומים.</div>`;
   return h+`<div class="row"><button class="btn ghost grow" data-act="back2">תיקון סכומים</button><button class="btn grow" data-act="newnight">${armed?'בטוח? לחצו שוב':'ערב חדש'}</button></div>
   <p class="mut">ערב חדש מתחיל עם שולחן ריק. את השחקנים בוחרים מהרשימה הקבועה.</p>`;
 }
+/* ---- גיבוי ושחזור ---- */
+function backupBlob(){const name='poker-backup-'+today()+'.json';return{name,blob:new Blob([JSON.stringify({app:'poker-night',version:1,saved:new Date().toISOString(),data:D})],{type:'application/json'})}}
+function markBk(m){ls.s(LB,today());bkMsg=m;render();setTimeout(()=>{bkMsg='';render()},7000)}
+function backup(){
+  const{name,blob}=backupBlob(),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);markBk('הגיבוי הורד לטלפון. חפשו בהורדות את הקובץ '+name);
+}
+async function sbackup(){
+  const{name,blob}=backupBlob();
+  try{await navigator.share({files:[new File([blob],name,{type:'application/json'})],title:'גיבוי ערב פוקר'});markBk('הגיבוי נשלח')}catch(e){}
+}
+function restoreFile(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    let d=null;
+    try{const j=JSON.parse(r.result);d=j&&j.data?j.data:j;if(!d||typeof d!=='object'||!['meta','players','buys','roster','hist'].some(k=>d[k]&&typeof d[k]==='object'))d=null}catch(e){d=null}
+    if(!d){bkMsg='הקובץ לא נראה כמו גיבוי של האפליקציה. לא שונה כלום.';render();return}
+    if(!confirm('לשחזר מהגיבוי? כל הנתונים שבטלפון עכשיו יוחלפו בנתוני הקובץ.'))return;
+    D=d;norm();ensure();prevT=null;alertMsg=null;monthMsg=null;
+    try{document.activeElement&&document.activeElement.blur()}catch(e){}
+    apply();markBk('השחזור הושלם');
+  };
+  r.readAsText(file);
+}
+function backupCard(){
+  const lb=ls.g(LB);let cs=false;
+  try{cs=!!(navigator.canShare&&navigator.canShare({files:[new File(['{}'],'a.json',{type:'application/json'})]}))}catch(e){}
+  return`<div class="card"><div class="name" style="font-size:16px">גיבוי ושחזור</div>
+  <div class="mut" style="margin:2px 0 10px">הנתונים נשמרים רק בדפדפן של הטלפון הזה. גיבוי שומר אותם לקובץ שאפשר לשחזר ממנו.${lb?' גיבוי אחרון: '+dlabel(lb)+'.':' עוד לא נעשה גיבוי.'}</div>
+  ${bkMsg?`<div class="warn">${esc(bkMsg)}</div>`:''}
+  <div class="row wrap"><button class="btn grow" data-act="backup">שמירת גיבוי בטלפון</button>${cs?'<button class="btn ghost grow" data-act="sbackup">שליחת גיבוי (דרייב, וואטסאפ...)</button>':''}</div>
+  <div class="row" style="margin-top:8px"><button class="btn ghost grow" data-act="restore">שחזור מקובץ גיבוי</button></div>
+  <input type="file" id="rf" accept=".json,application/json" hidden></div>`;
+}
 function viewHist(){
   let h=`<div class="row sp"><h1>היסטוריה</h1><button class="btn ghost sm" data-act="histback">חזרה</button></div>`;
-  if(!H().length)return h+`<div class="card mut">עוד אין ערבים שמורים. ערב נשמר אוטומטית כשמכריזים על התוצאות.</div>`;
+  if(!H().length)return h+`<div class="card mut">עוד אין ערבים שמורים. ערב נשמר אוטומטית כשמכריזים על התוצאות.</div>`+backupCard();
   h+=`<p class="sub">ההיסטוריה נשמרת בטלפון הזה.</p>`;
   [...new Set(H().map(g=>g.date.slice(0,7)))].sort().reverse().forEach(k=>{
     h+=`<div class="card"><div class="name">${mlabel(k)}</div><div class="mut" style="margin-bottom:6px">${cnt(monthAgg(k).games)}. סיכום חודשי לפי שחקן.</div>${monthTbl(k)}`;
     H().filter(g=>g.date.slice(0,7)===k).sort((a,b)=>b.date.localeCompare(a.date)).forEach(g=>{
       const pot=g.players.reduce((s,p)=>s+p.inv,0);
-      h+=`<details style="margin-top:10px"><summary>${dlabel(g.date)} <span class="mut">קופה ${sh(pot)}</span></summary><table class="tbl"><tr><th>שחקן</th><th>השקיע</th><th>הוציא</th><th>מאזן</th></tr>`+
-      [...g.players].sort((a,b)=>b.net-a.net).map(p=>`<tr><td><b>${esc(p.name)}</b>${p.isHost?' 🏠':''}</td><td>${sh(p.inv)}</td><td>${sh(p.out)}</td><td class="${cl(p.net)}"><b>${sg(p.net)}</b></td></tr>`).join('')+`</table></details>`;
+      const rows=g.players.map(p=>({name:p.name,inv:p.inv,out:p.out,game:p.out-p.inv,fee:p.host||0,isHost:p.isHost})).sort((a,b)=>b.game-a.game);
+      const hs=rows.some(r=>r.isHost),host=rows.find(r=>r.isHost);
+      h+=`<details style="margin-top:10px"><summary>${dlabel(g.date)} <span class="mut">קופה ${sh(pot)}</span></summary>${nightTbl(rows,hs)}`+
+      (host&&rows.length>1?`<div class="mut" style="margin-top:8px">🏠 ${esc(host.name)}: <b class="${cl(host.game+host.fee)}">${sg(host.game+host.fee)}</b> ${hostText(host)}</div>`:'')+`</details>`;
     });
     h+=`</div>`;
   });
-  return h+`<button class="btn ghost big" data-act="rsth">${armedH?'בטוח? לחצו שוב למחיקת כל ההיסטוריה':'איפוס היסטוריה'}</button>`;
+  return h+backupCard()+`<button class="btn ghost big" data-act="rsth">${armedH?'בטוח? לחצו שוב למחיקת כל ההיסטוריה':'איפוס היסטוריה'}</button>`;
 }
 function checkOut(){
   const inv=PL.reduce((s,p)=>s+tot(p),0);let out=0;
@@ -260,12 +306,16 @@ document.addEventListener('click',e=>{
   else if(act==='hist'){showHist=true;render()}
   else if(act==='histback'){showHist=false;render()}
   else if(act==='rsth')resetHist();
+  else if(act==='backup')backup();
+  else if(act==='sbackup')sbackup();
+  else if(act==='restore'){const f=byId('rf');if(f)f.click()}
 });
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='th')W('PUT','meta/th',Math.max(0,Math.round(+t.value||0)),1);
   else if(t.id==='fee')W('PUT','meta/fee',Math.max(0,Math.round(+t.value||0)),1);
   else if(t.id==='dt'&&t.value)W('PUT','meta/date',t.value,1);
+  else if(t.id==='rf'){const f=t.files&&t.files[0];t.value='';if(f)restoreFile(f)}
   else if(t.id&&t.id[0]==='o')W('PATCH','players/'+t.id.slice(1),{cash:t.value===''?0:Math.max(0,Math.round(+t.value||0))},1);
 });
 document.addEventListener('input',e=>{if(e.target.id&&e.target.id[0]==='o')checkOut()});
